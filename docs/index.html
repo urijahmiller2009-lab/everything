@@ -59,11 +59,18 @@ button.go{font:inherit;font-weight:600;border:0;border-radius:10px;background:va
 .rbar .ok{background:var(--blue);border-color:var(--blue);color:#fff}
 .note{color:var(--mute);font-size:14px;margin:0}
 .keyrow{display:flex;gap:8px;align-items:center}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.acctbtn{flex:none;font:inherit;font-size:14px;font-weight:500;color:var(--blue);background:none;border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer;margin-top:6px}
+#acct{border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 40px}
+#acct h2{margin-bottom:4px}
+.arow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.arow button{font:inherit;font-size:14px;color:var(--blue);background:none;border:0;cursor:pointer;min-height:36px}
 </style>
 </head>
 <body>
 <main>
-  <h1>The Everything Project</h1>
+  <div class="top"><h1>The Everything Project</h1><button class="acctbtn" id="acctbtn">Account</button></div>
+  <div id="acct" hidden></div>
   <p class="intro">Mental, physical, philosophical. For lacrosse and everything else. When something doesn't fit, make a new category. Snap a page and it files the line for you.</p>
   <div class="photo">
     <label class="pbtn" id="pbtn">+ from a photo<input type="file" id="pic" accept="image/*" hidden></label>
@@ -136,11 +143,21 @@ function render(){
   if(focus)document.querySelector(`[data-add="${focus}"],[data-newcat="${focus}"]`)?.focus();
 }
 function login(msg){
-  $("#app").innerHTML=`<section><h2>Sign in</h2><p style="color:var(--mute);margin:0 0 8px">Same account as Recomp.</p>
-  <form id="lf"><input id="em" type="email" autocomplete="email" placeholder="Email" required><input id="pw" type="password" autocomplete="current-password" placeholder="Password" required><button class="go">Sign in</button>${msg?`<p class="err">${esc(msg)}</p>`:""}</form></section>`;
-  status("");
-  $("#lf").onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});if(error)login(error.message)};
+  const k=(()=>{try{return localStorage.getItem("ep-ai-key")}catch(e){return ""}})();
+  const keyRow=`<div class="arow"><span>Photo AI key: ${k?"saved on this device":"not set"}</span><button id="akey">${k?"Change":"Add"}</button></div>`;
+  if(user){
+    $("#acct").innerHTML=`<h2>Account</h2><div class="arow"><span>Signed in as ${esc(user.email||"")}</span><button id="aout">Sign out</button></div>${keyRow}`;
+    $("#aout").onclick=()=>sb.auth.signOut();
+  }else{
+    $("#acct").innerHTML=`<h2>Sign in</h2><p style="color:var(--mute);margin:0 0 8px">Same email and password as Recomp. Signing in syncs your lines between your phone and Mac.</p>
+    <form id="lf"><input id="em" type="email" autocomplete="email" placeholder="Email" required><input id="pw" type="password" autocomplete="current-password" placeholder="Password" required><button class="go">Sign in</button>${msg?`<p class="err">${esc(msg)}</p>`:""}</form>
+    <div class="arow" style="margin-top:14px"><span>Forgot password?</span><button id="areset">Email me a reset link</button></div>${keyRow}`;
+    $("#lf").onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});if(error)login(error.message)};
+    $("#areset").onclick=async()=>{const em=$("#em").value.trim();if(!em){login("Type your email first, then tap the reset link.");return}const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});login(error?error.message:"Check your email for the reset link.")};
+  }
+  $("#akey").onclick=()=>askKey(()=>login());
 }
+$("#acctbtn").onclick=()=>{const a=$("#acct");a.hidden=!a.hidden;if(!a.hidden)login()};
 async function flush(){
   if(!user||!navigator.onLine)return;
   while(queue.length){
@@ -155,7 +172,7 @@ async function pull(){
   if(error){status("Offline, showing saved copy");return}
   const pending=new Set(queue.filter(q=>q.op==="add").map(q=>q.row.id));
   rows=[...data,...rows.filter(r=>pending.has(r.id))];persist();render();
-  status(`Synced · <button id="so">sign out</button>`);$("#so").onclick=()=>sb.auth.signOut();
+  status("Synced");
 }
 function add(section,text){
   const row={id:crypto.randomUUID(),section,text,created_at:new Date().toISOString()};
@@ -175,14 +192,15 @@ document.addEventListener("click",e=>{const d=e.target.closest("[data-del]");if(
 window.addEventListener("online",async()=>{await flush();pull()});
 document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&user){await flush();pull()}});
 
-let chan=null;
+let chan=null,started=false;
 sb.auth.onAuthStateChange(async(ev,session)=>{
   const u=session?.user||null;
-  if(u?.id===user?.id&&ev!=="SIGNED_IN")return;
-  user=u;
+  if(ev==="PASSWORD_RECOVERY"){$("#acct").hidden=false;$("#acct").innerHTML=`<h2>New password</h2><form id="np"><input id="npw" type="password" autocomplete="new-password" placeholder="New password" required minlength="6"><button class="go">Save password</button></form>`;$("#np").onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:$("#npw").value});if(!error){$("#acct").hidden=true}else{$("#np").insertAdjacentHTML("beforeend",`<p class="err">${esc(error.message)}</p>`)}};return}
+  if(started&&u?.id===user?.id&&ev!=="SIGNED_IN")return;
+  started=true;user=u;
   if(chan){sb.removeChannel(chan);chan=null}
-  if(!user){rows=[];queue=[];persist();login();return}
-  render();status("Syncing…");
+  if(!user){rows=[];queue=[];persist();render();$("#acct").hidden=false;login();status("Not signed in");return}
+  $("#acct").hidden=true;render();status("Syncing…");
   await flush();await pull();
   chan=sb.channel("ep").on("postgres_changes",{event:"*",schema:"public",table:"ep_lines"},()=>pull()).subscribe();
 });
