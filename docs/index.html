@@ -54,6 +54,16 @@ button.go{font:inherit;font-weight:600;border:0;border-radius:10px;background:va
 #acct h2{margin-bottom:4px}
 .arow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .arow button{font:inherit;font-size:14px;color:var(--blue);background:none;border:0;cursor:pointer;min-height:36px}
+.quick{margin:0 0 28px}
+.quick textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:56px;resize:vertical}
+.quick textarea:focus{outline:0;border-color:var(--blue)}
+.qs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.qs .lbl{color:var(--mute)}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;min-height:36px;padding:0 12px;cursor:pointer}
+.chip.on{border-color:var(--blue);background:var(--blue);color:#fff}
+.qs select{font:inherit;font-size:14px;color:var(--mute);background:none;border:0;min-height:36px;cursor:pointer;width:auto}
+.qadd{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:999px;background:var(--blue);color:#fff;min-height:36px;padding:0 16px;cursor:pointer;margin-left:auto}
+.qdone{color:var(--blue);font-size:14px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -61,6 +71,7 @@ button.go{font:inherit;font-weight:600;border:0;border-radius:10px;background:va
   <div class="top"><h1>The Everything Project</h1><button class="acctbtn" id="acctbtn">Account</button></div>
   <div id="acct" hidden></div>
   <p class="intro">Mental, physical, philosophical.</p>
+  <div class="quick"><textarea id="qt" rows="2" placeholder="Paste a line. It picks where it goes." enterkeyhint="done"></textarea><div class="qs" id="qs"></div></div>
   <div id="app"></div>
   <p id="status"></p>
 </main>
@@ -201,6 +212,66 @@ sb.auth.onAuthStateChange(async(ev,session)=>{
   chan=sb.channel("ep").on("postgres_changes",{event:"*",schema:"public",table:"ep_lines"},()=>pull()).subscribe();
 });
 if(rows.length)render();
+
+const STOP=new Set("a an the and or but if of to in on at by for with from as is are was were be been being it its this that these those i me my we our you your he she they them his her their not no so do does did have has had will would can could should just than then there here what when where who why how all any each more most some such only own same too very about into over after before again once up down out off also".split(" "));
+const stem=w=>w.replace(/(ingly|edly|ing|ed|ly|es|s)$/,"");
+const toks=t=>String(t).toLowerCase().replace(/[’']/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w)).map(stem);
+const KW={
+core:"mantra remind repeat simple reset next shot",
+goal:"frustrat angry anger mad mistake goal against error blame annoy pissed fault",
+nerves:"nerv anxious anxiety pressure fear scare afraid big game test exam tryout showcase excit butterfl calm breath worry",
+think:"think overthink thought mind head conscious analyz calculat zen void empty abandon quiet noise",
+doubt:"doubt confiden believe belief self worth enough good capable slump proof prove imposter",
+stress:"stress busy overwhelm school homework recruit inconsequential essential priorit focus attention distract schedule time",
+burn:"burn tired exhaust rest recover motivat quit hard middle fatigue",
+after:"loss lost lose win won defeat result reflect review setback learn lesson",
+control:"control uncontrollable given circumstance accept fate epictetus stoic marcus aurelius seneca make what you can",
+ego:"ego pride humble humility arrogan clueless stupid appear look image reputation victim compar credit",
+purpose:"purpose meaning why reason team serve teammate mission calling",
+persp:"perspective death die mortal memento matter nobody care ten years small big picture grateful gratitude",
+absurd:"absurd luck random unfair fortune chance camus bounce",
+suffer:"suffer pain buddh desire want craving attach letting let",
+legacy:"legacy remember leave behind impact family history future",
+body:"body brain sleep food eat nutrition recovery concussion health lift train",
+flow:"flow zone present presence moment instinct react automatic trust save void zen suzuki thinking calculat abandon unconscious",
+visual:"visualiz imagine picture rehearse see mental image",
+mind:"mindful breath breathe present stillness still calm attention empty space quiet silence meditat information",
+goals:"goal aim target plan season week year achieve dream ambition",
+read:"book read author chapter"
+};
+const KWT={};for(const k in KW)KWT[k]=new Set(toks(KW[k]));
+function suggest(text){
+  const t=toks(text);if(!t.length)return[];
+  const live=rows.filter(r=>!r.deleted_at);
+  return sections().map(c=>{
+    const kw=KWT[c.id]||new Set(toks(c.name));
+    const corpus=new Set(toks([c.name,c.lead||"",...(c.lines||[]),...(c.big||[]),...live.filter(r=>r.section===c.id).map(r=>r.text)].join(" ")));
+    let sc=0;for(const w of new Set(t)){if(kw.has(w))sc+=3;else if([...kw].some(k=>k.length>3&&w.startsWith(k)))sc+=2;if(corpus.has(w))sc+=1}
+    return{c,sc};
+  }).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.c);
+}
+let qPick=null;
+function drawQuick(){
+  const v=$("#qt").value.trim(),box=$("#qs");
+  if(!v){box.innerHTML="";qPick=null;return}
+  const top=suggest(v);
+  if(!qPick||!sections().some(c=>c.id===qPick))qPick=top[0]?.id||"mind";
+  const others=sections().filter(c=>!top.some(t=>t.id===c.id));
+  box.innerHTML=`<span class="lbl">File under</span>${top.map(c=>`<button class="chip${c.id===qPick?" on":""}" data-q="${esc(c.id)}">${esc(c.name)}</button>`).join("")}
+  <select id="qother" aria-label="Other section"><option value="">${top.length?"other…":"pick a section…"}</option>${others.map(c=>`<option value="${esc(c.id)}"${c.id===qPick?" selected":""}>${esc(c.name)}</option>`).join("")}</select>
+  <button class="qadd" id="qgo">Add</button>`;
+}
+function saveQuick(){
+  const v=$("#qt").value.trim();if(!v||!qPick)return;
+  const name=sections().find(c=>c.id===qPick)?.name||"";
+  add(qPick,v);$("#qt").value="";$("#qs").innerHTML=`<p class="qdone">Added to ${esc(name)}.</p>`;qPick=null;
+}
+let qTimer;
+document.addEventListener("input",e=>{if(e.target.id==="qt"){qPick=null;clearTimeout(qTimer);qTimer=setTimeout(drawQuick,150)}});
+document.addEventListener("click",e=>{const q=e.target.closest("[data-q]");if(q){qPick=q.dataset.q;drawQuick();return}if(e.target.id==="qgo")saveQuick()});
+document.addEventListener("change",e=>{if(e.target.id==="qother"&&e.target.value){qPick=e.target.value;drawQuick()}});
+document.addEventListener("keydown",e=>{if(e.target.id==="qt"&&e.key==="Enter"&&!e.shiftKey){e.preventDefault();if(!qPick)drawQuick();saveQuick()}});
+
 
 }
 </script>
