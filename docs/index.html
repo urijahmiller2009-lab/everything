@@ -47,12 +47,28 @@ button.go{font:inherit;font-weight:600;border:0;border-radius:10px;background:va
 #status{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
 #status button{font:inherit;border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer}
 .err{color:#c0392b;font-size:14px;margin-top:10px}
+.photo{margin:-36px 0 48px}
+.pbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--blue);border-radius:999px;color:var(--blue);font-weight:500;cursor:pointer;font-size:15px}
+.pbtn:hover{background:light-dark(#eef4fb,#16202b)}
+#review:not(:empty){margin-top:18px;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sug{padding:10px 0}
+.sug textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:64px;resize:vertical}
+.sug select{font:inherit;font-size:14px;color:var(--blue);background:none;border:0;margin-top:6px;min-height:36px;cursor:pointer}
+.rbar{display:flex;gap:10px;margin-top:10px}
+.rbar button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:none;color:inherit;cursor:pointer}
+.rbar .ok{background:var(--blue);border-color:var(--blue);color:#fff}
+.note{color:var(--mute);font-size:14px;margin:0}
+.keyrow{display:flex;gap:8px;align-items:center}
 </style>
 </head>
 <body>
 <main>
   <h1>The Everything Project</h1>
-  <p class="intro">Mental, physical, philosophical. For lacrosse and everything else. When something doesn't fit, make a new category.</p>
+  <p class="intro">Mental, physical, philosophical. For lacrosse and everything else. When something doesn't fit, make a new category. Snap a page and it files the line for you.</p>
+  <div class="photo">
+    <label class="pbtn" id="pbtn">+ from a photo<input type="file" id="pic" accept="image/*" hidden></label>
+    <div id="review"></div>
+  </div>
   <div id="app"></div>
   <p id="status"></p>
 </main>
@@ -94,6 +110,11 @@ const persist=()=>{try{localStorage.setItem("ep-cache",JSON.stringify(rows));loc
 let user=null;
 
 function status(t){$("#status").innerHTML=t}
+function sections(){
+  const live=rows.filter(r=>!r.deleted_at);
+  const cats=live.filter(r=>r.section==="__cat__").map(r=>({id:r.id,grp:"My categories",name:r.text}));
+  return [...S.filter(c=>c.id!=="read"),...cats,...S.filter(c=>c.id==="read")];
+}
 function render(){
   const focus=document.activeElement?.dataset?.add||document.activeElement?.dataset?.newcat;
   const live=rows.filter(r=>!r.deleted_at);
@@ -138,7 +159,7 @@ async function pull(){
 }
 function add(section,text){
   const row={id:crypto.randomUUID(),section,text,created_at:new Date().toISOString()};
-  rows.push(row);queue.push({op:"add",row});persist();render();flush();
+  rows.push(row);queue.push({op:"add",row});persist();render();flush();return row.id;
 }
 function del(id){
   const at=new Date().toISOString();
@@ -166,6 +187,55 @@ sb.auth.onAuthStateChange(async(ev,session)=>{
   chan=sb.channel("ep").on("postgres_changes",{event:"*",schema:"public",table:"ep_lines"},()=>pull()).subscribe();
 });
 if(rows.length)render();
+function shrink(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(),"image/jpeg",.85);URL.revokeObjectURL(img.src)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+const opts=(sel)=>sections().map(c=>`<option value="${esc(c.id)}"${c.id===sel?" selected":""}>${esc(c.name)}</option>`).join("")+`<option value="__new__"${sel==="__new__"?" selected":""}>+ new category…</option>`;
+let sugs=[];
+function showReview(){
+  $("#review").innerHTML=sugs.length?sugs.map((g,i)=>`<div class="sug"><textarea data-i="${i}">${esc(g.text)}</textarea><select data-s="${i}">${opts(g.section)}</select>${g.newName?`<span class="note"> new: ${esc(g.newName)}</span>`:""}</div>`).join("")+`<div class="rbar"><button class="ok" id="rs">Save</button><button id="rx">Discard</button></div>`:"";
+  if(!sugs.length)return;
+  $("#rs").onclick=()=>{
+    for(const g of sugs){const t=g.text.trim();if(!t)continue;
+      let sec=g.section;
+      if(sec==="__new__"){const nm=(g.newName||"New").trim();const ex=rows.find(r=>r.section==="__cat__"&&!r.deleted_at&&r.text.toLowerCase()===nm.toLowerCase());if(ex)sec=ex.id;else sec=add("__cat__",nm)}
+      add(sec,t)}
+    sugs=[];showReview();
+  };
+  $("#rx").onclick=()=>{sugs=[];showReview()};
+}
+document.addEventListener("input",e=>{const t=e.target.closest("[data-i]");if(t)sugs[+t.dataset.i].text=t.value});
+document.addEventListener("change",e=>{const t=e.target.closest("[data-s]");if(!t)return;const g=sugs[+t.dataset.s];g.section=t.value;if(t.value==="__new__"&&!g.newName){const n=$("#review").querySelector("[data-s='"+t.dataset.s+"']");g.newName="";const inp=document.createElement("input");inp.placeholder="Category name";inp.style.cssText="margin-top:6px";inp.oninput=()=>g.newName=inp.value;n.after(inp);inp.focus()}});
+
+let KEY_AI="";try{KEY_AI=localStorage.getItem("ep-ai-key")||""}catch(e){}
+function askKey(then){
+  $("#review").innerHTML=`<p class="note" style="margin-bottom:8px">Paste your Anthropic API key once (the same one Recomp uses). It stays on this device.</p><div class="keyrow"><input id="kin" type="password" placeholder="sk-ant-..." autocomplete="off"><button class="add" id="ksave" style="min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:600">Save</button></div>`;
+  $("#ksave").onclick=()=>{const k=$("#kin").value.trim();if(!k)return;KEY_AI=k;try{localStorage.setItem("ep-ai-key",k)}catch(e){}$("#review").innerHTML="";then&&then()};
+}
+const toB64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
+async function askAI(prompt,blob){
+  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":KEY_AI,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
+    body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:800,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:await toB64(blob)}},{type:"text",text:prompt}]}]})});
+  if(res.status===401){KEY_AI="";try{localStorage.removeItem("ep-ai-key")}catch(e){}throw{code:"key"}}
+  if(!res.ok)throw{code:res.status===429?"rate_limited":"err"};
+  const j=await res.json();const t=(j.content||[]).map(c=>c.text||"").join("");
+  return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+}
+$("#pbtn").addEventListener("click",e=>{if(!KEY_AI){e.preventDefault();askKey(()=>$("#pic").click())}});
+$("#pic").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(!navigator.onLine){$("#review").innerHTML=`<p class="note">Reading photos needs internet. Try again when you're back online.</p>`;return}
+  $("#review").innerHTML=`<p class="note">Reading the page…</p>`;
+  try{
+    const blob=await shrink(f);
+    const list=sections().map(c=>`${c.id} | ${c.name}${c.lead?" | "+c.lead:""}`).join("\n");
+    const prompt=`You help a high-school lacrosse goalie keep "The Everything Project", a notebook of short lines sorted by feeling and idea (modeled on NHL goalie Devin Cooley's). The photo shows a page he is reading. Pick the 1 to 3 ideas on it most worth keeping and word each as one short line he can read in a hard moment: plain, punchy, under 25 words. If the page quotes someone, keep the quote exact and add " — Name". Otherwise paraphrase in his voice and add the source if the page shows it, like "(Stillness Is the Key)". File each under the section where he would look for it when he needs it. Sections (id | name | purpose):\n${list}\nIf none fits, use section "__new__" and give newName (1-3 words). Reply with JSON only: {"items":[{"text":"...","section":"id","newName":"optional"}]}`;
+    const out=await askAI(prompt,blob);
+    const ids=new Set(sections().map(c=>c.id));
+    sugs=(out?.items||[]).slice(0,3).map(x=>({text:String(x.text||""),section:ids.has(x.section)?x.section:"__new__",newName:x.section==="__new__"||!ids.has(x.section)?String(x.newName||""):""})).filter(x=>x.text);
+    if(!sugs.length){$("#review").innerHTML=`<p class="note">Couldn't find a line on that page. Try a closer photo.</p>`;return}
+    showReview();
+  }catch(err){if(err?.code==="key"){askKey();return}$("#review").innerHTML=`<p class="note">${err?.code==="rate_limited"?"Too many tries. Wait a minute.":"Couldn't read that photo. Try again."}</p>`}
+};
+
 }
 </script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
