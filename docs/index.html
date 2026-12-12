@@ -107,6 +107,19 @@ function sections(){
   const cats=live.filter(r=>r.section==="__cat__").map(r=>({id:r.id,grp:"My categories",name:r.text}));
   return [...S.filter(c=>c.id!=="read"),...cats,...S.filter(c=>c.id==="read")];
 }
+let lastExport="";
+function exportDesktop(){
+  if(!window.everythingDesktop)return;
+  const live=rows.filter(r=>!r.deleted_at),list=[];
+  for(const c of sections()){
+    if(c.id==="read")continue;
+    for(const t of (c.big||[]))list.push({section:c.name,text:t,mine:false});
+    for(const t of (c.lines||[]))list.push({section:c.name,text:t,mine:false});
+    for(const r of live.filter(r=>r.section===c.id))list.push({section:c.name,text:r.text,mine:true});
+  }
+  const j=JSON.stringify(list);if(j===lastExport)return;lastExport=j;
+  try{window.everythingDesktop.writeLines(list)}catch(e){}
+}
 function render(){
   const focus=document.activeElement?.dataset?.add||document.activeElement?.dataset?.newcat;
   const live=rows.filter(r=>!r.deleted_at);
@@ -126,6 +139,7 @@ function render(){
     ${m.length?`<ul class="mine">${m.map(r=>`<li><span>${c.log?`<small>${new Date(r.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</small> `:""}${esc(r.text)}</span><button class="x" data-del="${esc(r.id)}" aria-label="Delete">×</button></li>`).join("")}</ul>`:""}
     <input data-add="${esc(c.id)}" placeholder="+ add" enterkeyhint="done"></section>`}).join("");
   if(focus)document.querySelector(`[data-add="${focus}"],[data-newcat="${focus}"]`)?.focus();
+  exportDesktop();
 }
 function login(msg){
   if(user){
