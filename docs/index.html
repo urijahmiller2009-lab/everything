@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Everything</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Everything">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#888,#777);--line:light-dark(#ececec,#222);--blue:light-dark(#4a7fc1,#8db4e2)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+main{max-width:620px;margin:0 auto;padding:max(48px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+h1{font-size:clamp(34px,6vw,44px);font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0 0 10px}
+h2{font-size:22px;font-weight:600;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between}
+.intro{color:var(--mute);margin:0 0 56px}
+section{margin-bottom:56px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:10px 0;border-top:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+li span{flex:1;white-space:pre-wrap}
+.mine li span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-right:10px;vertical-align:middle}
+.start li{color:light-dark(#333,#ccc)}
+.lead{color:var(--mute);margin:0 0 14px}
+.big p{font-size:26px;font-weight:500;margin:0 0 4px;line-height:1.3}
+.big p:first-child{color:var(--blue)}
+.do{color:var(--blue);font-size:15px;margin:12px 0 4px}
+small{color:var(--mute);font-size:13px}
+.jump{margin:-32px 0 56px;font-size:15px}
+.jump div{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;padding:4px 0}
+.jump b{font-weight:500;color:var(--ink);width:112px;flex:none}
+.grp{font-size:13px;letter-spacing:.02em;color:var(--blue);margin:8px 0 28px;padding-top:24px;border-top:2px solid var(--ink)}
+.jump a{color:var(--mute);text-decoration:none;min-height:32px;display:inline-flex;align-items:center}
+.jump a:hover{color:var(--blue)}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+.x{border:0;background:none;color:var(--mute);font-size:16px;cursor:pointer;min-width:36px;min-height:36px}
+input{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);width:100%;padding:10px 0;font-size:16px;min-height:44px;border-radius:0}
+input::placeholder{color:var(--mute)}
+input:focus{outline:0;border-color:var(--blue)}
+button.go{font:inherit;font-weight:600;border:0;border-radius:10px;background:var(--blue);color:#fff;min-height:46px;width:100%;margin-top:16px;cursor:pointer}
+#status{color:var(--mute);font-size:13px;text-align:center;margin-top:40px}
+#status button{font:inherit;border:0;background:none;color:var(--mute);text-decoration:underline;cursor:pointer}
+.err{color:#c0392b;font-size:14px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>The Everything Project</h1>
+  <p class="intro">Mental, physical, philosophical. For lacrosse and everything else. When something doesn't fit, make a new category.</p>
+  <div id="app"></div>
+  <p id="status"></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const URL_="https://hfnhmamphcgiezfnzyvh.supabase.co";
+const KEY="sb_publishable_fkFkFQNJsc5Mjt3oCE_dxA_8gJqmXX7";
+const S=[
+{id:"core",grp:"Start",name:"Mantras",big:["Next shot.","Control what I can.","Shrink the stakes."],do:"Reset anywhere: exhale · mantra · next action. In the cage, add a stick tap."},
+{id:"goal",grp:"Mental",name:"Frustrated",lead:"A mistake is information, not a verdict.",lines:["Was it in my control? Answer once, then let it go.","I control how I judge what happened, not what happened. (after Marcus Aurelius)","After a goal against: loose hands are fast hands."],do:"Exhale · name one fix · move on"},
+{id:"nerves",grp:"Mental",name:"Nervous",lead:"Nerves mean my body is getting ready, for a game, a test or a call with a coach.",lines:["Say \"I'm excited,\" not \"calm down.\"","We suffer more in imagination than in reality. (after Seneca)","Expectations are distractions. Just do the next thing well. (after Devin Cooley)"],do:"Box breathing ×6 · one mantra"},
+{id:"think",grp:"Mental",name:"Overthinking",lead:"Practice is for thinking. Performing is for trusting.",lines:["\"I'm a really bad conscious goalie.\" (Devin Cooley)","The voice in my head is a bad coach. Watch, don't judge. (after The Inner Game of Tennis)","Write it down so my head doesn't have to hold it."],do:"Notice it · find one thing I can see · long exhale"},
+{id:"doubt",grp:"Mental",name:"Doubting",lead:"Confidence comes from evidence. Keep it here.",lines:["I perform like the picture I hold of myself. (after Psycho-Cybernetics)","Late is not never. Cooley went undrafted.","A slump is a sample size, not an identity."],do:"Add proof below · picture it going right"},
+{id:"stress",grp:"Mental",name:"Stressed",lead:"School, recruiting, life: one thing at a time.",lines:["What's the one next action?","Recruiting is a long game. Today is the only part I control.","Wherever you are, be all there."],do:"Brain dump · pick one · start for 5 minutes"},
+{id:"burn",grp:"Mental",name:"Burnt out",lead:"I'm more than a goalie or a student.",lines:["Tired of it, or just tired? Usually it's sleep, food or stress.","Every worthwhile thing has a hard middle. (after The Dip)","A full life makes one bad day smaller."],do:"Rest day · sleep · one thing just for fun"},
+{id:"after",grp:"Mental",name:"After a setback",lead:"Win or lose, same three questions.",lines:["What worked?","One thing to fix.","What am I letting go?"],do:"Feel it tonight · file it tomorrow"},
+{id:"control",grp:"Philosophical",name:"Control",lead:"Some things are up to me. Most aren't.",lines:["Up to me: effort, attitude, preparation. Not up to me: refs, scores, other people. (after Epictetus)","Worrying about what isn't up to me wastes the energy twice."]},
+{id:"ego",grp:"Philosophical",name:"Ego",lead:"It's less about me than I think.",lines:["Nobody is watching as closely as I think.","Drop the victim story. Ask what I can do next.","Success doesn't last. Neither does failure."]},
+{id:"purpose",grp:"Philosophical",name:"Purpose",lead:"Why I do this, beyond winning.",lines:["Play for the people next to me.","Who do I want to be when nobody's keeping score?"]},
+{id:"persp",grp:"Philosophical",name:"Perspective",lead:"Cooley's version: nothing matters, nobody cares, we're all going to die. So play free.",lines:["Remember you will die: not as a downer, as permission. (memento mori)","Will this matter in ten years?"]},
+{id:"body",grp:"Physical",name:"Body & brain",lead:"Everything runs on sleep, food and recovery.",lines:["Sleep is the cheapest performance boost there is.","Protect the head. Cooley rebuilt his game after a concussion by learning how his brain works."]},
+{id:"flow",grp:"Physical",name:"Flow",lead:"Locked in: the challenge matches my skill and my attention has nowhere else to go.",lines:["One cue, then trust it.","In the cage: see ball, trust it."]},
+{id:"visual",grp:"Physical",name:"Visualization",lead:"Rehearse it in my head before I do it for real.",lines:["5 clean saves, first person, game speed.","Picture the test, the speech or the conversation going well."]},
+{id:"mind",grp:"Mental",name:"Mindfulness",lead:"Be where my feet are.",lines:["3 slow breaths before anything that matters.","Notice the thought. Let it pass."]},
+{id:"goals",grp:"Mental",name:"Goals",lead:"Aim far, focus near. Big goal, this season, this week."},
+{id:"absurd",grp:"Philosophical",name:"Absurdity & luck",lead:"Life is random and unfair. Play anyway.",lines:["Bounces, refs and injuries aren't personal. Don't get too high or too low. (after Camus and the Stoics)"]},
+{id:"suffer",grp:"Philosophical",name:"Suffering",lead:"Pain happens. Suffering is the story I add to it.",lines:["Much of suffering comes from wanting things to be other than they are. (Buddhist idea)"]},
+{id:"legacy",grp:"Philosophical",name:"Legacy",lead:"What will I have added?",lines:["What will my team, my school and my family say I brought?"]},
+{id:"read",grp:"Logs",name:"Reading",lead:"File the best line from each book above.",lines:["The Inner Game of Tennis · Gallwey","The Way of Baseball · Shawn Green","Flow · Csikszentmihalyi","Meditations · Marcus Aurelius","The Myth of Sisyphus · Camus"]}
+];
+const ORDER=["Start","Mental","Physical","Philosophical","Logs"];S.sort((a,b)=>ORDER.indexOf(a.grp)-ORDER.indexOf(b.grp));
+const sb=supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let rows=[];try{rows=JSON.parse(localStorage.getItem("ep-cache")||"[]")}catch(e){}
+let queue=[];try{queue=JSON.parse(localStorage.getItem("ep-queue")||"[]")}catch(e){}
+const persist=()=>{try{localStorage.setItem("ep-cache",JSON.stringify(rows));localStorage.setItem("ep-queue",JSON.stringify(queue))}catch(e){}};
+let user=null;
+
+function status(t){$("#status").innerHTML=t}
+function render(){
+  const focus=document.activeElement?.dataset?.add||document.activeElement?.dataset?.newcat;
+  const live=rows.filter(r=>!r.deleted_at);
+  const cats=live.filter(r=>r.section==="__cat__").sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(r=>({id:r.id,grp:"My categories",name:esc(r.text),custom:true}));
+  const logs=S.filter(c=>c.grp==="Logs");
+  const ALL=[...S.filter(c=>c.grp!=="Logs"),...cats,{id:"newcat",grp:"My categories",newcat:true},...logs];
+  const G=[...new Set(ALL.map(c=>c.grp))].slice(1);
+  const nav=`<nav class="jump">${G.map(g=>`<div><b>${g.replace("My categories","Mine")}</b>${ALL.filter(c=>c.grp===g&&!c.newcat).map(c=>`<a href="#s-${c.id}">${c.name}</a>`).join("")}${g==="My categories"?`<a href="#s-newcat">+ new</a>`:""}</div>`).join("")}</nav>`;
+  $("#app").innerHTML=nav+ALL.map((c,i)=>{
+    const head=i&&c.grp!==ALL[i-1].grp?`<p class="grp">${c.grp}</p>`:"";
+    if(c.newcat)return head+`<section id="s-newcat"><input data-newcat="1" placeholder="+ new category (when something doesn't fit, make a new one)" enterkeyhint="done"></section>`;
+    const m=live.filter(r=>r.section===c.id).sort((a,b)=>c.log?b.created_at.localeCompare(a.created_at):a.created_at.localeCompare(b.created_at));
+    return head+`<section id="s-${c.id}"><h2>${c.name}${c.custom?` <button class="x" data-del="${esc(c.id)}" aria-label="Delete category">×</button>`:""}</h2>${c.lead?`<p class="lead">${c.lead}</p>`:""}
+    ${c.big?`<div class="big">${c.big.map(b=>`<p>${b}</p>`).join("")}</div>`:""}
+    ${c.lines?`<ul class="start">${c.lines.map(l=>`<li><span>${l.replace(/ \(([^)]+)\)$/," <small>$1</small>")}</span></li>`).join("")}</ul>`:""}
+    ${c.do?`<p class="do">${c.do}</p>`:""}
+    ${m.length?`<ul class="mine">${m.map(r=>`<li><span>${c.log?`<small>${new Date(r.created_at).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</small> `:""}${esc(r.text)}</span><button class="x" data-del="${esc(r.id)}" aria-label="Delete">×</button></li>`).join("")}</ul>`:""}
+    <input data-add="${esc(c.id)}" placeholder="+ add" enterkeyhint="done"></section>`}).join("");
+  if(focus)document.querySelector(`[data-add="${focus}"],[data-newcat="${focus}"]`)?.focus();
+}
+function login(msg){
+  $("#app").innerHTML=`<section><h2>Sign in</h2><p style="color:var(--mute);margin:0 0 8px">Same account as Recomp.</p>
+  <form id="lf"><input id="em" type="email" autocomplete="email" placeholder="Email" required><input id="pw" type="password" autocomplete="current-password" placeholder="Password" required><button class="go">Sign in</button>${msg?`<p class="err">${esc(msg)}</p>`:""}</form></section>`;
+  status("");
+  $("#lf").onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});if(error)login(error.message)};
+}
+async function flush(){
+  if(!user||!navigator.onLine)return;
+  while(queue.length){
+    const q=queue[0];
+    const r=q.op==="add"?await sb.from("ep_lines").upsert(q.row):await sb.from("ep_lines").update({deleted_at:q.at,updated_at:q.at}).eq("id",q.id);
+    if(r.error){status("Offline, will sync");return}
+    queue.shift();persist();
+  }
+}
+async function pull(){
+  const {data,error}=await sb.from("ep_lines").select("id,section,text,created_at,deleted_at").is("deleted_at",null);
+  if(error){status("Offline, showing saved copy");return}
+  const pending=new Set(queue.filter(q=>q.op==="add").map(q=>q.row.id));
+  rows=[...data,...rows.filter(r=>pending.has(r.id))];persist();render();
+  status(`Synced · <button id="so">sign out</button>`);$("#so").onclick=()=>sb.auth.signOut();
+}
+function add(section,text){
+  const row={id:crypto.randomUUID(),section,text,created_at:new Date().toISOString()};
+  rows.push(row);queue.push({op:"add",row});persist();render();flush();
+}
+function del(id){
+  const at=new Date().toISOString();
+  rows=rows.filter(r=>r.id!==id);queue.push({op:"del",id,at});persist();render();flush();
+}
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter")return;
+  const n=e.target.closest("[data-newcat]");if(n){e.preventDefault();const t=n.value.trim();if(t)add("__cat__",t);return}
+  const i=e.target.closest("[data-add]");if(!i)return;
+  e.preventDefault();const t=i.value.trim();if(t)add(i.dataset.add,t);
+});
+document.addEventListener("click",e=>{const d=e.target.closest("[data-del]");if(d)del(d.dataset.del)});
+window.addEventListener("online",async()=>{await flush();pull()});
+document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&user){await flush();pull()}});
+
+let chan=null;
+sb.auth.onAuthStateChange(async(ev,session)=>{
+  const u=session?.user||null;
+  if(u?.id===user?.id&&ev!=="SIGNED_IN")return;
+  user=u;
+  if(chan){sb.removeChannel(chan);chan=null}
+  if(!user){rows=[];queue=[];persist();login();return}
+  render();status("Syncing…");
+  await flush();await pull();
+  chan=sb.channel("ep").on("postgres_changes",{event:"*",schema:"public",table:"ep_lines"},()=>pull()).subscribe();
+});
+if(rows.length)render();
+}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
